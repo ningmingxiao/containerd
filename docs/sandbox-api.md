@@ -129,6 +129,18 @@ sequenceDiagram
     containerd-->>kubelet: OK
 ```
 
+### Sandbox annotations
+
+CRI sets the `annotations` field of the `CreateSandbox` request to:
+
+- The pod annotations that match the `pod_annotations` list of the runtime.
+- The CRI sandbox annotations: `io.kubernetes.cri.container-type` (`sandbox`), `io.kubernetes.cri.sandbox-id`,
+  `io.kubernetes.cri.sandbox-name`, `io.kubernetes.cri.sandbox-namespace`, `io.kubernetes.cri.sandbox-uid` and
+  `io.kubernetes.cri.sandbox-log-directory`. A CRI sandbox annotation replaces a pod annotation with the same key.
+
+The `options` field holds the pod sandbox configuration with every pod annotation. A sandbox implementation reads pod
+annotations from the `annotations` field to honor `pod_annotations`.
+
 ### Shutdown behavior for grouped shims
 
 containerd invokes `TaskService.Shutdown` after deleting every task. It may be
@@ -187,6 +199,30 @@ returns `ErrNotImplemented` as well.
 When `RestoreSandbox` fails, the `shim` controller shuts the shim down, as it
 does when `StartSandbox` fails. A shim that returns `ErrNotImplemented` keeps
 running, and the client can call `SandboxController.Start`.
+
+### Recovery after a containerd restart
+
+The sandbox store is the inventory of the sandboxes and the source of truth
+about which ones exist. A record is created before the controller is asked to
+create the sandbox and deleted after the controller has shut it down.
+
+- A controller recovers its own backend state in its plugin initialization,
+  before it becomes available to the CRI plugin: `podsandbox` loads its pause
+  containers and the `shim` controller reconnects to its shims. Recovery never
+  creates or starts a sandbox. A sandbox that cannot be recovered is logged
+  and skipped. The controller becomes available without it.
+- The CRI plugin then replays the store. It logs and skips records with
+  missing or unreadable CRI metadata, leaving the records and their sandbox
+  directories intact. For each remaining record it queries the controller,
+  rebuilds its cache from the record and status, and watches ready and
+  unknown sandboxes with `Wait`.
+- `Status` is the controller's answer on liveness. It returns the state of a
+  sandbox the controller knows about, `SANDBOX_NOTREADY` with the exit time
+  once the sandbox stopped, and `github.com/containerd/errdefs.ErrNotFound`
+  when the controller does not have an instance for the id: never known, shut
+  down, or its shim died. The CRI plugin treats `ErrNotFound` as not ready.
+  Any other error leaves the sandbox in the unknown state and it keeps being
+  watched.
 
 ## Controller Implementations
 

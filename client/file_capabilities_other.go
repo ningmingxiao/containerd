@@ -1,3 +1,5 @@
+//go:build !linux && !windows
+
 /*
    Copyright The containerd Authors.
 
@@ -14,21 +16,22 @@
    limitations under the License.
 */
 
-package archive
+package client
 
 import (
-	"os"
+	"context"
 
-	"github.com/containerd/containerd/v2/pkg/sys"
-	"golang.org/x/sys/unix"
+	"github.com/containerd/containerd/v2/internal/userns"
 )
 
-func link(oldname, newname string) error {
-	e := sys.IgnoringEINTR(func() error {
-		return unix.Linkat(unix.AT_FDCWD, oldname, unix.AT_FDCWD, newname, 0)
-	})
-	if e != nil {
-		return &os.LinkError{Op: "link", Old: oldname, New: newname, Err: e}
-	}
+func supportsNamespacedFileCapabilities() (bool, error) {
+	return false, nil
+}
+
+func remappedFileCapabilities(context.Context, string, userns.IDMap) ([]byte, error) {
+	return nil, nil
+}
+
+func restoreFileCapabilities(string, []byte) error {
 	return nil
 }

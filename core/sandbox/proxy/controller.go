@@ -30,6 +30,7 @@ import (
 
 	"github.com/containerd/containerd/v2/core/mount"
 	"github.com/containerd/containerd/v2/core/sandbox"
+	"github.com/containerd/containerd/v2/pkg/protobuf"
 )
 
 // remoteSandboxController is a low level GRPC client for containerd's sandbox controller service
@@ -94,6 +95,8 @@ func (s *remoteSandboxController) Start(ctx context.Context, sandboxID string) (
 		Address:   resp.GetAddress(),
 		Version:   resp.GetVersion(),
 		Spec:      resp.GetSpec(),
+
+		Attachments: resp.GetAttachments(),
 	}, nil
 }
 
@@ -197,8 +200,8 @@ func (s *remoteSandboxController) Status(ctx context.Context, sandboxID string, 
 		Pid:       resp.GetPid(),
 		State:     resp.GetState(),
 		Info:      resp.GetInfo(),
-		CreatedAt: resp.GetCreatedAt().AsTime(),
-		ExitedAt:  resp.GetExitedAt().AsTime(),
+		CreatedAt: protobuf.FromTimestampOrZero(resp.GetCreatedAt()),
+		ExitedAt:  protobuf.FromTimestampOrZero(resp.GetExitedAt()),
 		Extra:     resp.GetExtra(),
 		Address:   resp.GetAddress(),
 		Version:   resp.GetVersion(),
@@ -273,6 +276,8 @@ func (s *remoteSandboxController) Restore(ctx context.Context, sandboxID string,
 			Address:   resp.GetAddress(),
 			Version:   resp.GetVersion(),
 			Spec:      resp.GetSpec(),
+
+			Attachments: resp.GetAttachments(),
 		},
 		Extensions: sandbox.ExtensionsFromProto(resp.GetExtensions()),
 	}, nil
